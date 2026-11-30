@@ -8,7 +8,7 @@ def _is_or_equal(candidate: Any, existing: Any) -> bool:
     ``set.__contains__``: identical objects count as equal even when
     ``__eq__`` says otherwise (e.g. the same ``float('nan')`` object).
     """
-    return candidate is existing or candidate == existing
+    return candidate is existing or existing == candidate
 
 
 class ExtendedSet(set):

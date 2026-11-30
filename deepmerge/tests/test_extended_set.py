@@ -48,3 +48,37 @@ def test_membership_with_unhashable_elements():
 def test_repr_shows_contents():
     es = ExtendedSet([1, 2, 3])
     assert "1" in repr(es)
+
+
+def test_membership_uses_stored_objects_comparison():
+    class Directional:
+        def __init__(self, accepts):
+            self.accepts = accepts
+
+        def __eq__(self, other):
+            return self.accepts
+
+    stored = Directional(True)
+    candidate = Directional(False)
+
+    assert candidate in [stored]
+    assert candidate in ExtendedSet([stored])
+    assert len(ExtendedSet([stored, candidate])) == 1
+
+
+def test_append_unique_uses_stored_objects_comparison():
+    from deepmerge import Merger
+
+    class Directional:
+        def __init__(self, accepts):
+            self.accepts = accepts
+
+        def __eq__(self, other):
+            return self.accepts
+
+    stored = Directional(True)
+    candidate = Directional(False)
+    merger = Merger([(list, ["append_unique"])], ["override"], ["override"])
+    result = merger.merge([stored], [candidate])
+    assert len(result) == 1
+    assert result[0] is stored
