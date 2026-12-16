@@ -50,7 +50,10 @@ def test_repr_shows_contents():
     assert "1" in repr(es)
 
 
-def test_membership_uses_stored_objects_comparison():
+@pytest.mark.parametrize(
+    "stored_accepts,candidate_accepts", [(True, False), (False, True), (True, True), (False, False)]
+)
+def test_membership_accepts_equality_in_either_direction(stored_accepts, candidate_accepts):
     class Directional:
         def __init__(self, accepts):
             self.accepts = accepts
@@ -58,15 +61,18 @@ def test_membership_uses_stored_objects_comparison():
         def __eq__(self, other):
             return self.accepts
 
-    stored = Directional(True)
-    candidate = Directional(False)
+    stored = Directional(stored_accepts)
+    candidate = Directional(candidate_accepts)
+    equal = stored_accepts or candidate_accepts
 
-    assert candidate in [stored]
-    assert candidate in ExtendedSet([stored])
-    assert len(ExtendedSet([stored, candidate])) == 1
+    assert (candidate in ExtendedSet([stored])) is equal
+    assert len(ExtendedSet([stored, candidate])) == (1 if equal else 2)
 
 
-def test_append_unique_uses_stored_objects_comparison():
+@pytest.mark.parametrize(
+    "stored_accepts,candidate_accepts", [(True, False), (False, True), (True, True), (False, False)]
+)
+def test_append_unique_accepts_equality_in_either_direction(stored_accepts, candidate_accepts):
     from deepmerge import Merger
 
     class Directional:
@@ -76,9 +82,11 @@ def test_append_unique_uses_stored_objects_comparison():
         def __eq__(self, other):
             return self.accepts
 
-    stored = Directional(True)
-    candidate = Directional(False)
+    stored = Directional(stored_accepts)
+    candidate = Directional(candidate_accepts)
     merger = Merger([(list, ["append_unique"])], ["override"], ["override"])
     result = merger.merge([stored], [candidate])
-    assert len(result) == 1
+    assert len(result) == (1 if stored_accepts or candidate_accepts else 2)
     assert result[0] is stored
+    if not (stored_accepts or candidate_accepts):
+        assert result[1] is candidate

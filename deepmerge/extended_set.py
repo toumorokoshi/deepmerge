@@ -2,13 +2,13 @@ from typing import Sequence, Any, Dict, List, Optional, Set
 
 
 def _is_or_equal(candidate: Any, existing: Any) -> bool:
-    """Identity-first comparison, matching set membership semantics.
+    """Treat identity or equality in either direction as an existing match.
 
-    Mirrors CPython's ``PyObject_RichCompareBool`` fast path used by
-    ``set.__contains__``: identical objects count as equal even when
-    ``__eq__`` says otherwise (e.g. the same ``float('nan')`` object).
+    Custom objects may define asymmetric equality. Preserve the stored value
+    whenever either operand considers the other equal, independent of order.
+    Identity still avoids invoking equality for the same object (e.g. NaN).
     """
-    return candidate is existing or existing == candidate
+    return candidate is existing or existing == candidate or candidate == existing
 
 
 class ExtendedSet(set):
