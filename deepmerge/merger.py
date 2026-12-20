@@ -32,14 +32,28 @@ class Merger:
 
         self._type_strategies: list[tuple[type, s.StrategyCallable]] = []
         for typ, strategy in type_strategies:
-            if typ in self.PROVIDED_TYPE_STRATEGIES:
+            strategy_list = self._provided_strategy_list(typ)
+            if strategy_list is not None:
                 # Customise a StrategyList instance for this type
-                self._type_strategies.append((typ, self.PROVIDED_TYPE_STRATEGIES[typ](strategy)))
+                self._type_strategies.append((typ, strategy_list(strategy)))
             elif callable(strategy):
                 self._type_strategies.append((typ, strategy))
             else:
                 raise ValueError(f"Cannot handle ({typ}, {strategy})")
         return
+
+    @classmethod
+    def _provided_strategy_list(cls, typ: Any) -> type[s.StrategyList] | None:
+        # Built-in strategy names also apply to subclasses of the provided
+        # types (e.g. OrderedDict, defaultdict), so a subclass can be given
+        # a different strategy from its parent type. ``typ`` is not always
+        # a class: a tuple of types is valid with a callable strategy.
+        if not isinstance(typ, type):
+            return None
+        for provided_type, strategy_list in cls.PROVIDED_TYPE_STRATEGIES.items():
+            if typ is provided_type or issubclass(typ, provided_type):
+                return strategy_list
+        return None
 
     def merge(self, base: _T, nxt: _T) -> _T:
         return self.value_strategy([], base, nxt)
