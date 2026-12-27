@@ -33,3 +33,12 @@ class InvalidMerge(DeepMergeException):
         self.base = base
         self.nxt = nxt
         return
+
+    def __reduce__(self) -> tuple[type[InvalidMerge], tuple[Any, ...], dict[str, Any]]:
+        # BaseException normally reconstructs from .args, but InvalidMerge
+        # exposes a formatted message there rather than its constructor inputs.
+        return (
+            type(self),
+            (self.strategy_list_name, self.config, self.path, self.base, self.nxt),
+            {**self.__dict__, "args": self.args},
+        )

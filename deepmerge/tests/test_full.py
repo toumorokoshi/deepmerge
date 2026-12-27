@@ -1,3 +1,5 @@
+import pickle
+
 from deepmerge.exception import *
 from collections import OrderedDict, defaultdict
 import pytest
@@ -35,6 +37,22 @@ def test_merge_or_raise_raises_exception():
     assert exc.path == ["foo"]
     assert exc.base == 0
     assert exc.nxt == "a string!"
+
+
+def test_invalid_merge_survives_pickle_roundtrip():
+    with pytest.raises(InvalidMerge) as exc_info:
+        merge_or_raise.merge({"outer": {"value": 17}}, {"outer": {"value": "new"}})
+
+    original = exc_info.value
+    restored = pickle.loads(pickle.dumps(original))
+
+    assert type(restored) is InvalidMerge
+    assert restored.args == original.args
+    assert restored.strategy_list_name == "type conflict"
+    assert restored.path == ["outer", "value"]
+    assert restored.base == 17
+    assert restored.nxt == "new"
+    assert restored.config.merge({"safe": [1]}, {"safe": [2]}) == {"safe": [1, 2]}
 
 
 @pytest.mark.parametrize("base, nxt, expected", [("dooby", "fooby", "dooby"), (-10, "goo", -10)])
