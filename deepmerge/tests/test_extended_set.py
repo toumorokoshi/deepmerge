@@ -90,3 +90,53 @@ def test_append_unique_accepts_equality_in_either_direction(stored_accepts, cand
     assert result[0] is stored
     if not (stored_accepts or candidate_accepts):
         assert result[1] is candidate
+
+
+def test_set_operations_reflect_contents():
+    # The inherited set operations used to act on the never-initialized
+    # underlying set storage, silently dropping every element.
+    es = ExtendedSet([1, 2, [3]])
+    assert list(es | {4}) == [1, 2, [3], 4]
+    assert list({4} | es) == [1, 2, [3], 4]
+    assert list(es & {1, 2}) == [1, 2]
+    assert list(es - {1}) == [2, [3]]
+    assert list({1, 2, 4} - es) == [4]
+    assert list(es ^ {2, 5}) == [1, [3], 5]
+    assert list(es.copy()) == [1, 2, [3]]
+    assert es.issubset([1, 2, [3]])
+    assert es.issuperset({1})
+    assert es.isdisjoint({9})
+    assert not es.isdisjoint({2})
+    assert es <= ExtendedSet([1, 2, [3]])
+    assert es >= {1}
+    assert not es < {1, 2}
+    assert ExtendedSet([1]) < es
+
+
+def test_mutation_reflects_contents():
+    es = ExtendedSet([1, 2])
+    es.add(3)
+    es.add(3)
+    assert list(es) == [1, 2, 3]
+    es.discard(2)
+    es.discard(99)
+    assert list(es) == [1, 3]
+    es.remove(3)
+    assert list(es) == [1]
+    with pytest.raises(KeyError):
+        es.remove(3)
+    es.update([4, 4, 5])
+    assert list(es) == [1, 4, 5]
+    es.intersection_update([4, 5, 6])
+    assert list(es) == [4, 5]
+    es.difference_update([5])
+    assert list(es) == [4]
+    es.symmetric_difference_update([4, 7])
+    assert list(es) == [7]
+    assert es.pop() == 7
+    with pytest.raises(KeyError):
+        es.pop()
+    es.update([1])
+    es.clear()
+    assert list(es) == []
+    assert len(es) == 0
