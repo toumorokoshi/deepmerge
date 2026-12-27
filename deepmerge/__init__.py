@@ -18,6 +18,7 @@ DEFAULT_TYPE_SPECIFIC_MERGE_STRATEGIES: list[tuple[type, str]] = [
     (list, "append"),
     (dict, "merge"),
     (set, "union"),
+    (frozenset, "union"),
 ]
 
 # this merge will never raise an exception.
