@@ -112,5 +112,160 @@ class ExtendedSet(set):
             return result
         return not result
 
+    # The inherited set operations below would otherwise operate on the
+    # (never-initialized) underlying set storage and silently lose every
+    # element, so they are implemented against ``_elements`` instead.
+    # Results are ExtendedSets so unhashable elements survive.
+
+    @staticmethod
+    def _in(element: Any, other: Any) -> bool:
+        if isinstance(other, ExtendedSet):
+            return element in other
+        try:
+            return element in other
+        except TypeError:
+            return any(_is_or_equal(element, existing) for existing in other)
+
+    def copy(self) -> "ExtendedSet":
+        return ExtendedSet(self._elements)
+
+    def union(self, *others: Any) -> "ExtendedSet":
+        result = self.copy()
+        for other in others:
+            for element in other:
+                result._insert(element)
+        return result
+
+    def intersection(self, *others: Any) -> "ExtendedSet":
+        materialized = [list(other) for other in others]
+        return ExtendedSet(
+            [
+                element
+                for element in self._elements
+                if all(self._in(element, other) for other in materialized)
+            ]
+        )
+
+    def difference(self, *others: Any) -> "ExtendedSet":
+        materialized = [list(other) for other in others]
+        return ExtendedSet(
+            [
+                element
+                for element in self._elements
+                if not any(self._in(element, other) for other in materialized)
+            ]
+        )
+
+    def symmetric_difference(self, other: Any) -> "ExtendedSet":
+        other = list(other)
+        result = self.difference(other)
+        for element in other:
+            if element not in self:
+                result._insert(element)
+        return result
+
+    def issubset(self, other: Any) -> bool:
+        other = list(other)
+        return all(self._in(element, other) for element in self._elements)
+
+    def issuperset(self, other: Any) -> bool:
+        return all(element in self for element in other)
+
+    def isdisjoint(self, other: Any) -> bool:
+        return not any(element in self for element in other)
+
+    def add(self, element: Any) -> None:
+        self._insert(element)
+
+    def _rebuild(self, elements: List[Any]) -> None:
+        self._buckets = {}
+        self._fallback = []
+        self._elements = []
+        for element in elements:
+            self._insert(element)
+
+    def discard(self, element: Any) -> None:
+        self._rebuild([e for e in self._elements if not _is_or_equal(element, e)])
+
+    def remove(self, element: Any) -> None:
+        if element not in self:
+            raise KeyError(element)
+        self.discard(element)
+
+    def pop(self) -> Any:
+        if not self._elements:
+            raise KeyError("pop from an empty set")
+        element = self._elements[0]
+        self.discard(element)
+        return element
+
+    def clear(self) -> None:
+        self._rebuild([])
+
+    def update(self, *others: Any) -> None:
+        for other in others:
+            for element in other:
+                self._insert(element)
+
+    def intersection_update(self, *others: Any) -> None:
+        self._rebuild(list(self.intersection(*others)))
+
+    def difference_update(self, *others: Any) -> None:
+        self._rebuild(list(self.difference(*others)))
+
+    def symmetric_difference_update(self, other: Any) -> None:
+        self._rebuild(list(self.symmetric_difference(other)))
+
+    def __or__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return self.union(other)
+
+    __ror__ = __or__
+
+    def __and__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return self.intersection(other)
+
+    __rand__ = __and__
+
+    def __sub__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return self.difference(other)
+
+    def __rsub__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return ExtendedSet(list(other)).difference(self)
+
+    def __xor__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return self.symmetric_difference(other)
+
+    __rxor__ = __xor__
+
+    def __le__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return self.issubset(other)
+
+    def __lt__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return len(self) < len(other) and self.issubset(other)
+
+    def __ge__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return self.issuperset(other)
+
+    def __gt__(self, other: Any) -> Any:
+        if not isinstance(other, (set, frozenset)):
+            return NotImplemented
+        return len(self) > len(other) and self.issuperset(other)
+
     def __repr__(self) -> str:
         return f"{type(self).__name__}({list(self)!r})"
