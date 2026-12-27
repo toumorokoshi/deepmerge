@@ -19,6 +19,7 @@ class Merger:
         list: s.ListStrategies,
         dict: s.DictStrategies,
         set: s.SetStrategies,
+        frozenset: s.SetStrategies,
     }
 
     def __init__(
@@ -67,6 +68,16 @@ class Merger:
             if isinstance(base, typ) and isinstance(nxt, typ):
                 # We have a strategy for this type
                 return strategy(self, path, base, nxt)
+
+        # set and frozenset are not subclasses of each other, but a set
+        # strategy (union/intersect/override) applies to a mixed pair just
+        # as it does to two sets or two frozensets. Without this, merging
+        # {1} with frozenset({2}) fell through to the type-conflict
+        # strategy and silently dropped the base elements.
+        if isinstance(base, (set, frozenset)) and isinstance(nxt, (set, frozenset)):
+            for typ, strategy in self._type_strategies:
+                if typ in (set, frozenset):
+                    return strategy(self, path, base, nxt)
 
         if isinstance(base, type(nxt)) or isinstance(nxt, type(base)):
             # no known strategy but base, next are similar types
