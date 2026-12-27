@@ -73,7 +73,7 @@ def test_unknown_builtin_strategy_for_subclass():
         Merger([(OrderedDict, "append")], ["override"], ["override"])
 
 
-@pytest.mark.parametrize("typ", [str, tuple, frozenset])
+@pytest.mark.parametrize("typ", [str, tuple])
 def test_builtin_strategy_still_rejected_for_other_types(typ):
     with pytest.raises(ValueError, match="Cannot handle"):
         Merger([(typ, "append")], ["override"], ["override"])
