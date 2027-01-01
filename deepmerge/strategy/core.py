@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from copy import copy
 from typing import Callable, Any
 
 if sys.version_info >= (3, 10):
@@ -12,6 +13,41 @@ import deepmerge.merger
 from ..exception import StrategyNotFound, InvalidMerge
 
 STRATEGY_END = object()
+
+
+def preserve_base_type(base: Any, result: Any) -> Any:
+    """
+    Return ``result`` as an instance of ``type(base)`` when ``base`` is a
+    subclass of the plain container type (e.g. a ``list`` or ``set``
+    subclass registered with its own strategy).
+
+    Without this, ``base + nxt`` / ``base | nxt`` downgrade the merged
+    value to a plain ``list``/``set``, so a later merge no longer matches
+    the subclass strategy and silently falls through to the plain type's
+    strategy instead.
+
+    The subclass instance is made by copying ``base`` and replacing its
+    contents, rather than calling ``type(base)(result)``: a subclass
+    ``__init__`` may take other arguments (or interpret a single argument
+    differently), and copying also keeps any extra attributes ``base``
+    carries. If copying or replacing the contents fails, the plain
+    result is returned unchanged, matching the previous behaviour.
+    """
+    if type(base) is type(result):
+        return result
+    try:
+        merged = copy(base)
+        if isinstance(result, list):
+            merged[:] = result
+        elif isinstance(result, set):
+            merged.clear()
+            merged.update(result)
+        else:
+            return result
+    except Exception:
+        return result
+    return merged
+
 
 # Note: We use string annotations here to prevent circular import caused by Merger
 StrategyCallable: TypeAlias = "Callable[[deepmerge.merger.Merger, list, Any, Any], Any]"

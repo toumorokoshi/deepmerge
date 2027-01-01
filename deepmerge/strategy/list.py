@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import deepmerge.merger
-from .core import StrategyList
+from .core import StrategyList, preserve_base_type
 from ..extended_set import ExtendedSet
 
 
@@ -24,12 +24,12 @@ class ListStrategies(StrategyList):
         config: deepmerge.merger.Merger, path: list, base: list, nxt: list
     ) -> list:
         """prepend nxt to base."""
-        return nxt + base
+        return preserve_base_type(base, nxt + base)
 
     @staticmethod
     def strategy_append(config: deepmerge.merger.Merger, path: list, base: list, nxt: list) -> list:
         """append nxt to base."""
-        return base + nxt
+        return preserve_base_type(base, base + nxt)
 
     @staticmethod
     def strategy_append_unique(
@@ -42,4 +42,4 @@ class ListStrategies(StrategyList):
             if item not in base_as_set:
                 merged.append(item)
                 base_as_set._insert(item)
-        return merged
+        return preserve_base_type(base, merged)
