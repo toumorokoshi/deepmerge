@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import deepmerge.merger
-from .core import StrategyList
+from .core import StrategyList, preserve_base_type
 
 
 class SetStrategies(StrategyList):
@@ -16,14 +16,14 @@ class SetStrategies(StrategyList):
         """
         use all values in either base or nxt.
         """
-        return base | nxt
+        return preserve_base_type(base, base | nxt)
 
     @staticmethod
     def strategy_intersect(config: deepmerge.merger.Merger, path: list, base: set, nxt: set) -> set:
         """
         use all values in both base and nxt.
         """
-        return base & nxt
+        return preserve_base_type(base, base & nxt)
 
     @staticmethod
     def strategy_override(config: deepmerge.merger.Merger, path: list, base: set, nxt: set) -> set:

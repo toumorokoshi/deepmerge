@@ -87,3 +87,84 @@ def test_tuple_of_types_with_callable_strategy():
     )
     assert merger.merge([1], [2]) == [1, 2]
     assert merger.merge((1,), (2,)) == (1, 2)
+
+
+@pytest.mark.parametrize(
+    "strategy,expected",
+    [
+        ("append", [1, 2, 2, 3]),
+        ("prepend", [2, 3, 1, 2]),
+        ("append_unique", [1, 2, 3]),
+    ],
+)
+def test_list_subclass_type_preserved(strategy, expected):
+    class MyList(list):
+        pass
+
+    merger = Merger([(MyList, strategy)], ["override"], ["override"])
+    result = merger.merge(MyList([1, 2]), MyList([2, 3]))
+    assert result == expected
+    assert type(result) is MyList
+
+
+@pytest.mark.parametrize(
+    "strategy,expected",
+    [
+        ("union", {1, 2, 3}),
+        ("intersect", {2}),
+    ],
+)
+def test_set_subclass_type_preserved(strategy, expected):
+    class MySet(set):
+        pass
+
+    merger = Merger([(MySet, strategy)], ["override"], ["override"])
+    result = merger.merge(MySet({1, 2}), MySet({2, 3}))
+    assert result == expected
+    assert type(result) is MySet
+
+
+def test_subclass_strategy_still_applies_on_second_merge():
+    # If the first merge downgraded MyList/MySet to plain list/set, the
+    # second merge would fall through to the plain strategies below:
+    # append would duplicate 2 and override would drop the set's values.
+    class MyList(list):
+        pass
+
+    class MySet(set):
+        pass
+
+    merger = Merger(
+        [
+            (dict, "merge"),
+            (MyList, "append_unique"),
+            (list, "append"),
+            (MySet, "union"),
+            (set, "override"),
+        ],
+        ["override"],
+        ["override"],
+    )
+    result = merger.merge(
+        {"a": MyList([1]), "s": MySet({1})},
+        {"a": MyList([1, 2]), "s": MySet({2})},
+    )
+    result = merger.merge(result, {"a": MyList([2, 3]), "s": MySet({3})})
+    assert result == {"a": [1, 2, 3], "s": {1, 2, 3}}
+    assert type(result["a"]) is MyList
+    assert type(result["s"]) is MySet
+
+
+def test_list_subclass_with_extra_init_args_and_attributes():
+    # type(base)(result) would pass the merged list as ``name`` and
+    # produce an empty NamedList; copying base keeps its attributes.
+    class NamedList(list):
+        def __init__(self, name, items=()):
+            super().__init__(items)
+            self.name = name
+
+    merger = Merger([(NamedList, "append")], ["override"], ["override"])
+    result = merger.merge(NamedList("base", [1]), NamedList("next", [2]))
+    assert result == [1, 2]
+    assert type(result) is NamedList
+    assert result.name == "base"
